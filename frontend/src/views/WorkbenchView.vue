@@ -37,6 +37,7 @@
       <button class="btn ghost" data-testid="reset" type="button" @click="resetFilters">重置条件</button>
     </form>
 
+    <p v-if="recentMessage" class="status-legend" data-testid="action-message">{{ recentMessage }}</p>
     <div class="table-scroll"><table class="data-table">
       <thead>
         <tr>
@@ -56,7 +57,7 @@
               class="link"
               type="button"
               :data-testid="`action-${row.id}-${action}`"
-              @click="runAction(action, row)"
+              @click="startAction(action, row)"
             >
               {{ action }}
             </button>
@@ -90,6 +91,26 @@
       <span>共 {{ total }} 条{{ meta.name }}记录</span>
       <span v-if="errorMessage" class="error-text">{{ errorMessage }}</span>
     </footer>
+
+    <div v-if="pendingAction" class="modal-backdrop" data-testid="action-modal">
+      <form class="modal" @submit.prevent="submitAction">
+        <h3>{{ pendingAction.action }}：{{ pendingAction.row[meta.fields[0]] }}</h3>
+        <label class="create-field">
+          <span>{{ meta.remarkHints?.[pendingAction.action] ?? '办理说明' }}</span>
+          <input
+            v-model="actionRemark"
+            data-testid="action-remark"
+            :required="meta.remarkRequired?.includes(pendingAction.action)"
+          />
+        </label>
+        <div class="page-actions">
+          <button class="btn" type="button" @click="pendingAction = null">取消</button>
+          <button class="btn primary" data-testid="submit-action" type="submit" :disabled="acting">
+            {{ acting ? '办理中…' : '确认办理' }}
+          </button>
+        </div>
+      </form>
+    </div>
   </section>
 </template>
 
@@ -115,13 +136,36 @@ const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+const pendingAction = ref<{ action: string; row: EntryRow } | null>(null)
+const actionRemark = ref('')
+const acting = ref(false)
+const recentMessage = ref('')
+const settledCount = computed(() => {
+  if (meta.key === 'lease') {
+    return rows.value.filter((row) => row.status === '已结案').length
+  }
+  if (meta.key === 'callback') {
+    return rows.value.filter((row) => row.status === '已结案').length
+  }
+  if (meta.key === 'dispute') {
+    return rows.value.filter((row) => row.status === '复核终结').length
+  }
+  return rows.value.filter(
+    (row) => row.status === (meta.statuses.includes('已确认') ? '已确认' : meta.statuses[meta.statuses.length - 1]),
+  ).length
+})
+
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
-  { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
   {
-    label: meta.metrics[2],
-    value: rows.value.filter((row) => row.status === (meta.statuses.includes('已确认') ? '已确认' : meta.statuses[meta.statuses.length - 1])).length,
+    label: meta.metrics[1],
+    value: rows.value.filter((row) =>
+      meta.statuses.includes('争议待复核')
+        ? row.status === '争议待复核' || row.status === '复核中'
+        : row.status === meta.statuses[1],
+    ).length,
   },
+  { label: meta.metrics[2], value: settledCount.value },
 ])
 const statusSummary = computed(() =>
   meta.statuses.map((status) => ({
@@ -165,11 +209,40 @@ async function submitCreate() {
   }
 }
 
-async function runAction(action: string, row: EntryRow) {
-  errorMessage.value = ''
+async function startAction(action: string, row: EntryRow) {
+  // 需要写明理由的动作先收说明，避免复核拒绝等操作留下无依据的记录。
+  if (meta.remarkRequired?.includes(action) || meta.remarkHints?.[action]) {
+    pendingAction.value = { action, row }
+    actionRemark.value = ''
+    return
+  }
+  await runAction(action, row)
+}
+
+async function submitAction() {
+  if (!pendingAction.value) return
+  const marked = meta.remarkRequired?.includes(pendingAction.value.action)
+  if (marked && !actionRemark.value.trim()) {
+    errorMessage.value = '请填写办理说明'
+    return
+  }
+  acting.value = true
   try {
-    const result = await applyAction(meta.key, Number(row.id), action)
+    await runAction(pendingAction.value.action, pendingAction.value.row, actionRemark.value)
+    pendingAction.value = null
+    actionRemark.value = ''
+  } finally {
+    acting.value = false
+  }
+}
+
+async function runAction(action: string, row: EntryRow, remark?: string) {
+  errorMessage.value = ''
+  recentMessage.value = ''
+  try {
+    const result = await applyAction(meta.key, Number(row.id), action, remark)
     if (!result.ok) throw new Error(result.message)
+    recentMessage.value = result.message
     await reload()
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '操作失败'

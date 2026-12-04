@@ -18,6 +18,9 @@ export type ModuleMeta = {
   actions: string[]
   actionTargets: Record<string, string>
   hold?: { action: string; source: string; match_field: string; source_status: string; message: string } | null
+  // 办理时需要填写说明的动作，以及说明栏提示。
+  remarkRequired?: string[]
+  remarkHints?: Record<string, string>
   metrics: string[]
 }
 

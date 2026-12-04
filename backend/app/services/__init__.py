@@ -5,6 +5,7 @@ from app.services.base import BaseModuleService
 from app.services.endpoint import EndpointService
 from app.services.lease import LeaseService
 from app.services.callback import CallbackService
+from app.services.dispute import DisputeService
 from app.services.timeout import TimeoutService
 from app.services.queue import QueueService
 from app.services.retry import RetryService
@@ -27,6 +28,7 @@ SERVICES: dict[str, BaseModuleService] = {
     "endpoint": EndpointService(),
     "lease": LeaseService(),
     "callback": CallbackService(),
+    "dispute": DisputeService(),
     "timeout": TimeoutService(),
     "queue": QueueService(),
     "retry": RetryService(),

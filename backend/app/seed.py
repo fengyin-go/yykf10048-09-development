@@ -94,6 +94,7 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
   '回执时间': '2026-09-03',
   '负责人': '回执核验样例3',
   '附注': '回执核验样例3'}],
+    "dispute": [],
     "timeout": [{'id': 1,
   'status': '草稿',
   'pending': True,

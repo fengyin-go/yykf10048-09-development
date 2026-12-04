@@ -11,7 +11,7 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
-│   ├── src/data/modules.ts              18个业务模块配置
+│   ├── src/data/modules.ts              19个业务模块配置
 │   ├── src/api/              统一请求封装
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
@@ -53,6 +53,7 @@ npm run dev
 | 接收端点 | `endpoint` | 接收端点 | 端点地址、协议类型、认证方式 |
 | 租约分配 | `lease` | 租约 | 租约编号、任务类型、分配时间 |
 | 回执核验 | `callback` | 回执 | 回执编号、关联租约、回执状态 |
+| 争议复核单 | `dispute` | 争议复核单 | 复核单编号、关联租约、原结案回执、争议回执、复核结论 |
 | 超时回收 | `timeout` | 超时回收 | 租约编号、超时时长、回收时间 |
 | 队列管理 | `queue` | 队列 | 队列名称、最大长度、当前积压 |
 | 重试策略 | `retry` | 重试策略 | 策略名称、最大次数、退避间隔 |
@@ -77,3 +78,5 @@ npm run dev
 - 各模块的校验和状态流转位于对应的服务文件中。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+- 跨模块的结案/复核事务集中在 `app/services/closure.py`，由 `store.edit_many`
+  在一次写事务里同时落盘回执、租约和争议复核单。
